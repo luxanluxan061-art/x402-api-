@@ -1,4 +1,4 @@
 fastapi
 uvicorn
-fastapi-x402
+x402[fastapi]
 requests
