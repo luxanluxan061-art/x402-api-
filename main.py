@@ -1,10 +1,8 @@
-from fastapi import FastAPI, Query
-from x402 import x402ResourceServer
-from x402.http import HTTPFacilitatorClient, FacilitatorConfig, PaymentOption
-from x402.http.types import RouteConfig
-from x402.http.middleware.fastapi import PaymentMiddlewareASGI
-from x402.mechanisms.evm.exact import ExactEvmServerScheme
+from fastapi import FastAPI, Query, Request
+from fastapi.responses import JSONResponse
 import requests
+import base64
+import json
 
 app = FastAPI(
     title="Live Crypto Trading Signals API",
@@ -13,29 +11,38 @@ app = FastAPI(
     contact={"name": "Luxan", "email": "luxan@example.com"}
 )
 
-facilitator = HTTPFacilitatorClient(FacilitatorConfig(url="https://x402.org/facilitator"))
-server = x402ResourceServer(facilitator)
-server.register("eip155:8453", ExactEvmServerScheme())
+WALLET_ADDRESS = "0x23276de7209e84bfb19cfbd020212860ad32052b"
+USDC_BASE_ASSET = "0x833589fCD6eDb6E08f4c7C32D4f71b54bdA02913"
 
-routes = {
-    "GET /signal": RouteConfig(
-        accepts=[
-            PaymentOption(
-                scheme="exact",
-                pay_to="0x23276de7209e84bfb19cfbd020212860ad32052b",
-                price="$0.01",
-                network="eip155:8453",
-            )
+def get_x402_v2_requirement(resource_url: str):
+    payload = {
+        "x402Version": 2,
+        "accepts": [
+            {
+                "scheme": "exact",
+                "network": "eip155:8453",
+                "maxAmountRequired": "10000",
+                "resource": resource_url,
+                "description": "Live Binance crypto BUY/SELL signal with RSI and SMA",
+                "mimeType": "application/json",
+                "payTo": WALLET_ADDRESS,
+                "maxTimeoutSeconds": 60,
+                "asset": USDC_BASE_ASSET,
+                "extra": {"name": "USD Coin", "version": "2"}
+            }
         ],
-        description="Get live Binance crypto BUY/SELL signal with RSI and SMA",
-        mime_type="application/json",
+        "error": "Payment Required"
+    }
+    encoded = base64.b64encode(json.dumps(payload).encode()).decode()
+    return JSONResponse(
+        status_code=402,
+        content=payload,
+        headers={"PAYMENT-REQUIRED": encoded}
     )
-}
-
-app.add_middleware(PaymentMiddlewareASGI, routes=routes, server=server)
 
 def analyze_binance_market(symbol: str):
-    url = f"https://binance.vision{symbol.upper()}&interval=1h&limit=20"
+    base = "https://binance.vision"
+    url = f"{base}?symbol={symbol.upper()}&interval=1h&limit=20"
     res = requests.get(url, timeout=10).json()
     closes = [float(candle[4]) for candle in res]
     current_price = closes[-1]
@@ -77,5 +84,20 @@ async def home():
     }
 
 @app.get("/signal", summary="Get Live Crypto BUY/SELL Signal")
-async def get_signal(symbol: str = Query("BTCUSDT", description="Trading pair e.g. BTCUSDT, ETHUSDT, SOLUSDT")):
+async def get_signal(
+    request: Request,
+    symbol: str = Query("BTCUSDT", description="Trading pair e.g. BTCUSDT, ETHUSDT, SOLUSDT")
+):
+    payment_header = request.headers.get("PAYMENT-SIGNATURE") or request.headers.get("X-PAYMENT")
+    if not payment_header:
+        return get_x402_v2_requirement(str(request.url))
+
+    verify_res = requests.post(
+        "https://x402.org",
+        json={"paymentHeader": payment_header},
+        timeout=15
+    )
+    if verify_res.status_code != 200:
+        return get_x402_v2_requirement(str(request.url))
+
     return analyze_binance_market(symbol)
