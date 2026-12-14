@@ -5,30 +5,29 @@ import requests
 app = FastAPI(
     title="Live Crypto Trading Signals API",
     description="Real-time Binance market analysis and BUY/SELL signals with RSI and SMA indicators for AI trading agents.",
-    version="1.0.0"
+    version="1.0.0",
+    contact={"name": "Luxan", "email": "luxan@example.com"}
 )
 
 init_x402(
     app,
     pay_to="0x23276de7209e84bfb19cfbd020212860ad32052b",
     network="base",
-    facilitator_url="https://x402.org/facilitator"
-
+    facilitator_url="https://x402.org"
 )
 
 def analyze_binance_market(symbol: str):
-    url = f"https://api.binance.vision/api/v3/klines?symbol={symbol.upper()}&interval=1h&limit=20"
-
+    url = f"https://binance.vision{symbol.upper()}&interval=1h&limit=20"
     res = requests.get(url, timeout=10).json()
     closes = [float(candle[4]) for candle in res]
     current_price = closes[-1]
-
+    
     gains, losses = [], []
     for i in range(1, len(closes)):
         diff = closes[i] - closes[i - 1]
         gains.append(max(diff, 0))
         losses.append(abs(min(diff, 0)))
-
+    
     avg_gain = sum(gains[-14:]) / 14
     avg_loss = sum(losses[-14:]) / 14
     rs = avg_gain / avg_loss if avg_loss != 0 else 100
@@ -51,7 +50,7 @@ def analyze_binance_market(symbol: str):
         "confidence": confidence
     }
 
-@app.get("/")
+@app.get("/", openapi_extra={"security": []})
 async def home():
     return {
         "service": "Luxan Live Crypto Signals (x402 Enabled)",
@@ -63,3 +62,4 @@ async def home():
 @pay("$0.01")
 async def get_signal(symbol: str = Query("BTCUSDT", description="Trading pair e.g. BTCUSDT, ETHUSDT, SOLUSDT")):
     return analyze_binance_market(symbol)
+
