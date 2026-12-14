@@ -1,6 +1,6 @@
 from fastapi import FastAPI, Request
 from fastapi.responses import JSONResponse
-import importlib, os, base64, json, requests
+import importlib.util, base64, json, requests
 
 app = FastAPI(
     title="Luxan Multi-Service AI API",
@@ -11,7 +11,7 @@ app = FastAPI(
 WALLET_ADDRESS = "0x23276de7209e84bfb19cfbd020212860ad32052b"
 USDC_BASE_ASSET = "0x833589fCD6eDb6E08f4c7C32D4f71b54bdA02913"
 
-# கட்டணப் பக்கங்கள் (புதிய சேவை சேர்க்கும்போது இங்கே பெயரை மட்டும் சேர்த்தால் போதும்)
+# கட்டணப் பக்கங்கள்
 PAID_PATHS = ["/signal", "/rates"]
 
 def make_402_response(url: str):
@@ -49,12 +49,15 @@ async def x402_payment_gate(request: Request, call_next):
             return make_402_response(str(request.url))
     return await call_next(request)
 
-for file in os.listdir("."):
-    if file.endswith(".py") and file != "main.py":
-        module = importlib.import_module(file[:-3])
-        if hasattr(module, "router"):
-            app.include_router(module.router)
+# கோப்புகளைப் பாதுகாப்பாக இணைக்கும் பகுதி
+for filename in ["signal.py", "rates.py"]:
+    spec = importlib.util.spec_from_file_location(filename[:-3], filename)
+    if spec and spec.loader:
+        mod = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(mod)
+        app.include_router(mod.router)
 
 @app.get("/", openapi_extra={"security": []})
 async def home():
     return {"service": "Luxan Multi-Service x402 API", "endpoints": PAID_PATHS}
+
