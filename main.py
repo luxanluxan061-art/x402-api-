@@ -12,11 +12,13 @@ init_x402(
     app,
     pay_to="0x23276de7209e84bfb19cfbd020212860ad32052b",
     network="base",
-    facilitator_url="https://x402.org"
+    facilitator_url="https://x402.org/facilitator"
+
 )
 
 def analyze_binance_market(symbol: str):
-    url = f"https://binance.vision{symbol.upper()}&interval=1h&limit=20"
+    url = f"https://api.binance.vision/api/v3/klines?symbol={symbol.upper()}&interval=1h&limit=20"
+
     res = requests.get(url, timeout=10).json()
     closes = [float(candle[4]) for candle in res]
     current_price = closes[-1]
