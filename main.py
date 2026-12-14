@@ -17,32 +17,42 @@ USDC_BASE_ASSET = "0x833589fCD6eDb6E08f4c7C32D4f71b54bdA02913"
 def get_x402_v2_requirement(resource_url: str):
     payload = {
         "x402Version": 2,
+        "error": "Payment Required",
+        "resource": {
+            "url": resource_url,
+            "description": "Live Binance crypto BUY/SELL signal with RSI and SMA",
+            "mimeType": "application/json"
+        },
         "accepts": [
             {
                 "scheme": "exact",
                 "network": "eip155:8453",
+                "amount": "10000",
                 "maxAmountRequired": "10000",
-                "resource": resource_url,
-                "description": "Live Binance crypto BUY/SELL signal with RSI and SMA",
-                "mimeType": "application/json",
+                "asset": USDC_BASE_ASSET,
                 "payTo": WALLET_ADDRESS,
                 "maxTimeoutSeconds": 60,
-                "asset": USDC_BASE_ASSET,
-                "extra": {"name": "USD Coin", "version": "2"}
+                "extra": {
+                    "name": "USD Coin",
+                    "version": "2"
+                }
             }
-        ],
-        "error": "Payment Required"
+        ]
     }
     encoded = base64.b64encode(json.dumps(payload).encode()).decode()
     return JSONResponse(
         status_code=402,
         content=payload,
-        headers={"PAYMENT-REQUIRED": encoded}
+        headers={
+            "PAYMENT-REQUIRED": encoded,
+            "Access-Control-Expose-Headers": "PAYMENT-REQUIRED"
+        }
     )
 
 def analyze_binance_market(symbol: str):
-    base = "https://binance.vision"
-    url = f"{base}?symbol={symbol.upper()}&interval=1h&limit=20"
+    api_host = "api.binance.vision"
+    api_path = "/api/v3/klines"
+    url = f"https://{api_host}{api_path}?symbol={symbol.upper()}&interval=1h&limit=20"
     res = requests.get(url, timeout=10).json()
     closes = [float(candle[4]) for candle in res]
     current_price = closes[-1]
@@ -83,7 +93,7 @@ async def home():
         "price": "$0.01 USDC on Base"
     }
 
-@app.get("/signal", summary="Get Live Crypto BUY/SELL Signal")
+@app.api_route("/signal", methods=["GET", "POST"], summary="Get Live Crypto BUY/SELL Signal")
 async def get_signal(
     request: Request,
     symbol: str = Query("BTCUSDT", description="Trading pair e.g. BTCUSDT, ETHUSDT, SOLUSDT")
@@ -92,8 +102,9 @@ async def get_signal(
     if not payment_header:
         return get_x402_v2_requirement(str(request.url))
 
+    verify_url = "https://x402.org" + "/facilitator/verify"
     verify_res = requests.post(
-        "https://x402.org",
+        verify_url,
         json={"paymentHeader": payment_header},
         timeout=15
     )
