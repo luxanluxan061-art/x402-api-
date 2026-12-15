@@ -10,7 +10,7 @@ app = FastAPI(
 
 WALLET_ADDRESS = "0x23276de7209e84bfb19cfbd020212860ad32052b"
 USDC_BASE_ASSET = "0x833589fCD6eDb6E08f4c7C32D4f71b54bdA02913"
-PAID_PATHS = ["/signal", "/rates"]
+PAID_PATHS = ["/signal", "/rates", "/news"]
 
 def make_402_response(url: str):
     payload = {
@@ -49,7 +49,8 @@ async def x402_payment_gate(request: Request, call_next):
 
 BASE_DIR = os.path.dirname(os.path.abspath(__file__))
 
-for filename in ["crypto_signal.py", "rates.py"]:
+for filename in ["crypto_signal.py", "rates.py", "news.py"]:
+
     filepath = os.path.join(BASE_DIR, filename)
     if os.path.exists(filepath):
         spec = importlib.util.spec_from_file_location(filename[:-3], filepath)
