@@ -49,7 +49,7 @@ async def x402_payment_gate(request: Request, call_next):
 
 BASE_DIR = os.path.dirname(os.path.abspath(__file__))
 
-for filename in ["signal.py", "rates.py"]:
+for filename in ["crypto_signal.py", "rates.py"]:
     filepath = os.path.join(BASE_DIR, filename)
     if os.path.exists(filepath):
         spec = importlib.util.spec_from_file_location(filename[:-3], filepath)
