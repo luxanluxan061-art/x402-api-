@@ -5,7 +5,8 @@ router = APIRouter()
 
 @router.api_route("/news", methods=["GET", "POST"], summary="Get Top Live Tech & AI News Headlines")
 async def get_tech_news(limit: int = Query(5, ge=1, le=15, description="Number of top stories (1-15)")):
-    base_url = "https://" + "https://firebaseio.com"
+    hn_host = "https://firebaseio.com"
+    base_url = f"https://{hn_host}/v0"
     top_ids = requests.get(f"{base_url}/topstories.json", timeout=10).json()[:limit]
     
     stories = []
